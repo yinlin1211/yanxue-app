@@ -18,11 +18,16 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-// 响应拦截器：处理 401
+// 响应拦截器：只有真实 401（非 mock token）才跳转登录
 apiClient.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
+      const token = localStorage.getItem("aikada_token");
+      // mock token 不触发跳转
+      if (token && token.startsWith("mock_token_")) {
+        return Promise.reject(err);
+      }
       localStorage.removeItem("aikada_token");
       localStorage.removeItem("aikada_user");
       window.location.href = "/login";

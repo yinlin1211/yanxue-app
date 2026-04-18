@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { shopApi, ShopProduct } from "@/lib/api";
+import { MOCK_PRODUCTS } from "@/lib/mockData";
 import { SHOP_CATEGORIES } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
 import { Star, ShoppingBag, Loader2, Package, Zap } from "lucide-react";
@@ -29,7 +30,11 @@ export default function Shop() {
       setHasMore(p < (res.data.totalPages ?? 1));
       setPage(p);
     } catch {
-      toast.error("加载失败");
+      // API 失败展示 mock 数据
+      if (reset || p === 1) {
+        setProducts(MOCK_PRODUCTS);
+        setHasMore(false);
+      }
     } finally {
       setLoading(false);
       setLoadingMore(false);

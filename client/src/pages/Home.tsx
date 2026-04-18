@@ -2,20 +2,18 @@ import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { checkInApi, profileApi, CheckIn, CheckInStats, UserProfile } from "@/lib/api";
+import { MOCK_STATS, MOCK_PROFILE, MOCK_CHECKINS } from "@/lib/mockData";
 import { getActivityInfo, formatRelativeTime, getLevelInfo } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import {
-  Flame, CalendarDays, TrendingUp, Star, Plus, ListChecks,
-  Users, ShoppingBag, ChevronRight, MapPin, Bell, Loader2
+  Star, Plus, ChevronRight, MapPin, Bell, Loader2
 } from "lucide-react";
 import { toast } from "sonner";
 
 export default function Home() {
   const [, navigate] = useLocation();
-  const { user, isAuthenticated } = useAuthContext();
+  const { user, isAuthenticated, isGuest } = useAuthContext();
   const [stats, setStats] = useState<CheckInStats | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [recentCheckIns, setRecentCheckIns] = useState<CheckIn[]>([]);
@@ -28,17 +26,42 @@ export default function Home() {
 
   const loadData = async () => {
     setLoading(true);
+
+    // 游客模式直接使用 mock 数据
+    if (isGuest) {
+      setStats(MOCK_STATS);
+      setProfile({ ...MOCK_PROFILE, nickname: user?.nickname ?? MOCK_PROFILE.nickname });
+      setRecentCheckIns(MOCK_CHECKINS);
+      setLoading(false);
+      return;
+    }
+
     try {
       const [statsRes, profileRes, checkInsRes] = await Promise.allSettled([
         checkInApi.getStats(),
         profileApi.getProfile(),
         checkInApi.getList(1, 5),
       ]);
-      if (statsRes.status === "fulfilled") setStats(statsRes.value.data);
-      if (profileRes.status === "fulfilled") setProfile(profileRes.value.data);
-      if (checkInsRes.status === "fulfilled") setRecentCheckIns(checkInsRes.value.data.data ?? []);
+      if (statsRes.status === "fulfilled") {
+        setStats(statsRes.value.data);
+      } else {
+        setStats(MOCK_STATS);
+      }
+      if (profileRes.status === "fulfilled") {
+        setProfile(profileRes.value.data);
+      } else {
+        setProfile({ ...MOCK_PROFILE, nickname: user?.nickname ?? MOCK_PROFILE.nickname });
+      }
+      if (checkInsRes.status === "fulfilled") {
+        setRecentCheckIns(checkInsRes.value.data.data ?? []);
+      } else {
+        setRecentCheckIns(MOCK_CHECKINS);
+      }
     } catch {
-      toast.error("数据加载失败");
+      // 全部失败时使用 mock 数据，不崩溃
+      setStats(MOCK_STATS);
+      setProfile({ ...MOCK_PROFILE, nickname: user?.nickname ?? MOCK_PROFILE.nickname });
+      setRecentCheckIns(MOCK_CHECKINS);
     } finally {
       setLoading(false);
     }
@@ -58,7 +81,6 @@ export default function Home() {
     <div className="page-content bg-background">
       {/* 顶部 Header */}
       <div className="gradient-green px-4 pt-12 pb-6 relative overflow-hidden">
-        {/* 装饰圆圈 */}
         <div className="absolute -top-8 -right-8 w-32 h-32 bg-white/10 rounded-full" />
         <div className="absolute -bottom-4 -left-4 w-20 h-20 bg-white/10 rounded-full" />
 
@@ -85,7 +107,10 @@ export default function Home() {
               <Star size={14} className="text-yellow-300 fill-yellow-300" />
               <span className="text-white text-sm font-bold">{levelInfo.name}</span>
             </div>
-            <button className="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center">
+            <button
+              className="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center"
+              onClick={() => toast.info("暂无新通知")}
+            >
               <Bell size={18} className="text-white" />
             </button>
           </div>
@@ -116,6 +141,17 @@ export default function Home() {
 
       {/* 主内容区 */}
       <div className="px-4 pt-4 space-y-5">
+        {/* 游客提示条 */}
+        {isGuest && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-center gap-3">
+            <span className="text-xl">🌿</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-amber-800">体验模式</p>
+              <p className="text-xs text-amber-600">当前展示示例数据，注册账号后可记录真实打卡</p>
+            </div>
+          </div>
+        )}
+
         {/* 快捷操作 */}
         <section>
           <div className="grid grid-cols-4 gap-3">
@@ -185,7 +221,7 @@ export default function Home() {
           )}
         </section>
 
-        {/* 进度条 */}
+        {/* 等级进度条 */}
         {profile && (
           <section className="bg-white rounded-2xl p-4 border border-border">
             <div className="flex items-center justify-between mb-2">

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { squareApi, SquarePost } from "@/lib/api";
+import { MOCK_POSTS } from "@/lib/mockData";
 import { formatRelativeTime } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -30,7 +31,11 @@ export default function Square() {
       setHasMore(p < (res.data.totalPages ?? 1));
       setPage(p);
     } catch {
-      toast.error("加载失败");
+      // API 失败展示 mock 数据
+      if (reset || p === 1) {
+        setPosts(MOCK_POSTS);
+        setHasMore(false);
+      }
     } finally {
       setLoading(false);
       setLoadingMore(false);

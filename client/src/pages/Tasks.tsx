@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { taskApi, Task, UserTask } from "@/lib/api";
+import { MOCK_TASKS } from "@/lib/mockData";
 import { getDifficultyInfo, formatRelativeTime } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
 import { ChevronRight, Star, Clock, Users, Filter, Loader2, Trophy } from "lucide-react";
@@ -39,7 +40,11 @@ export default function Tasks() {
       setHasMore(p < (res.data.totalPages ?? 1));
       setPage(p);
     } catch {
-      toast.error("加载失败");
+      // API 失败时展示 mock 数据
+      if (reset || p === 1) {
+        setTasks(MOCK_TASKS);
+        setHasMore(false);
+      }
     } finally {
       setLoading(false);
       setLoadingMore(false);

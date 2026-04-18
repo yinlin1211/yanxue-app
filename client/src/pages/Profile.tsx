@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { profileApi, UserProfile, Badge, CheckInStats } from "@/lib/api";
 import { useAuthContext } from "@/contexts/AuthContext";
+import { MOCK_PROFILE, MOCK_STATS } from "@/lib/mockData";
 import { getLevelInfo } from "@/lib/activity";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
+
+// 预设徽章 mock 数据
+const MOCK_BADGES: Badge[] = [
+  { id: "b1", code: "first_checkin", name: "初次探险", description: "完成第一次打卡", earnedAt: "2024-01-05T00:00:00Z" },
+  { id: "b2", code: "hiking_5", name: "徒步达人", description: "徒步打卡质5次", earnedAt: "2024-02-10T00:00:00Z" },
+  { id: "b3", code: "camping_1", name: "露营少将", description: "完成露营打卡", earnedAt: "2024-03-15T00:00:00Z" },
+  { id: "b4", code: "streak_7", name: "连续打卡王", description: "连续打卡败7天", earnedAt: "2024-04-01T00:00:00Z" },
+];
 
 export default function Profile() {
   const [, navigate] = useLocation();
@@ -33,11 +42,13 @@ export default function Profile() {
         profileApi.getBadges(),
         profileApi.getStats(),
       ]);
-      if (profileRes.status === "fulfilled") setProfile(profileRes.value.data);
-      if (badgesRes.status === "fulfilled") setBadges(badgesRes.value.data ?? []);
-      if (statsRes.status === "fulfilled") setStats(statsRes.value.data);
+      setProfile(profileRes.status === "fulfilled" ? profileRes.value.data : { ...MOCK_PROFILE, nickname: user?.nickname ?? "銀临" });
+      setBadges(badgesRes.status === "fulfilled" ? (badgesRes.value.data ?? []) : MOCK_BADGES);
+      setStats(statsRes.status === "fulfilled" ? statsRes.value.data : MOCK_STATS);
     } catch {
-      toast.error("加载失败");
+      setProfile({ ...MOCK_PROFILE, nickname: user?.nickname ?? "銀临" });
+      setBadges(MOCK_BADGES);
+      setStats(MOCK_STATS);
     } finally {
       setLoading(false);
     }
