@@ -36,6 +36,35 @@ async function startServer() {
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerStorageProxy(app);
   registerOAuthRoutes(app);
+
+  // Proxy to kidai.yien.vip API to avoid CORS issues
+  app.use("/api/kidai", async (req, res) => {
+    const targetUrl = `https://kidai.yien.vip/api${req.path}${req.url.includes('?') ? '?' + req.url.split('?')[1] : ''}`;
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': req.headers['content-type'] || 'application/json',
+      };
+      if (req.headers.authorization) {
+        headers['Authorization'] = req.headers.authorization as string;
+      }
+      const fetchOptions: RequestInit = {
+        method: req.method,
+        headers,
+      };
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        fetchOptions.body = JSON.stringify(req.body);
+      }
+      const response = await fetch(targetUrl, fetchOptions);
+      const contentType = response.headers.get('content-type') || '';
+      res.status(response.status);
+      res.setHeader('Content-Type', contentType);
+      const text = await response.text();
+      res.send(text);
+    } catch (err) {
+      console.error('[API Proxy] Error:', err);
+      res.status(502).json({ message: 'API proxy error' });
+    }
+  });
   // tRPC API
   app.use(
     "/api/trpc",
