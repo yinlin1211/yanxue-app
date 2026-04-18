@@ -5,8 +5,17 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { authApi } from "@/lib/api";
 import { useAuthContext } from "@/contexts/AuthContext";
-import { Leaf, Phone, MessageSquare, ArrowRight, ChevronLeft } from "lucide-react";
+import { Leaf, Phone, MessageSquare, ArrowRight, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+// 游客账号列表，随机选一个
+const GUEST_ACCOUNTS = [
+  { phone: "13800138001", code: "123456", nickname: "探险家小明" },
+  { phone: "13800138002", code: "123456", nickname: "户外达人小红" },
+  { phone: "13800138003", code: "123456", nickname: "山野勇士小刚" },
+  { phone: "13800138004", code: "123456", nickname: "自然探索者小花" },
+  { phone: "13800138005", code: "123456", nickname: "亲子冒险家" },
+];
 
 type Mode = "login" | "register";
 
@@ -19,6 +28,7 @@ export default function Login() {
   const [nickname, setNickname] = useState("");
   const [countdown, setCountdown] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [guestLoading, setGuestLoading] = useState(false);
   const [sendingCode, setSendingCode] = useState(false);
 
   useEffect(() => {
@@ -30,6 +40,42 @@ export default function Login() {
     const timer = setTimeout(() => setCountdown((c) => c - 1), 1000);
     return () => clearTimeout(timer);
   }, [countdown]);
+
+  // 游客一键登录
+  const handleGuestLogin = async () => {
+    setGuestLoading(true);
+    const guest = GUEST_ACCOUNTS[Math.floor(Math.random() * GUEST_ACCOUNTS.length)];
+    try {
+      // 先尝试直接登录
+      const res = await authApi.loginBySms(guest.phone, guest.code);
+      login(res.data.token, res.data.user);
+      toast.success("游客登录成功，欢迎体验！🌿");
+      navigate("/");
+    } catch {
+      // 登录失败则尝试注册
+      try {
+        const res = await authApi.register(guest.phone, guest.code, guest.nickname);
+        login(res.data.token, res.data.user);
+        toast.success("游客账号创建成功，欢迎探险！🎉");
+        navigate("/");
+      } catch {
+        // 如果后端不可用，使用本地 mock 登录
+        const mockUser = {
+          id: `guest_${Date.now()}`,
+          phone: guest.phone,
+          nickname: guest.nickname,
+          role: "user",
+          isAdmin: false,
+          createdAt: new Date().toISOString(),
+        };
+        login(`mock_token_${Date.now()}`, mockUser);
+        toast.success("已进入体验模式，欢迎探险！🌿");
+        navigate("/");
+      }
+    } finally {
+      setGuestLoading(false);
+    }
+  };
 
   const handleSendCode = async () => {
     if (!phone || phone.length !== 11) {
@@ -95,8 +141,35 @@ export default function Login() {
 
       {/* 表单区域 */}
       <div className="flex-1 px-6 pt-4 pb-8">
+
+        {/* 游客一键登录 */}
+        <Button
+          onClick={handleGuestLogin}
+          disabled={guestLoading}
+          className="w-full h-14 text-base font-bold rounded-2xl mb-5 bg-primary text-white shadow-lg shadow-primary/30 flex items-center justify-center gap-2"
+        >
+          {guestLoading ? (
+            <span className="flex items-center gap-2">
+              <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+              登录中...
+            </span>
+          ) : (
+            <>
+              <UserRound size={20} />
+              一键体验（无需注册）
+            </>
+          )}
+        </Button>
+
+        {/* 分割线 */}
+        <div className="flex items-center gap-3 mb-5">
+          <div className="flex-1 h-px bg-border" />
+          <span className="text-xs text-muted-foreground font-medium">或使用手机号</span>
+          <div className="flex-1 h-px bg-border" />
+        </div>
+
         {/* 模式切换 */}
-        <div className="flex bg-muted rounded-2xl p-1 mb-6">
+        <div className="flex bg-muted rounded-2xl p-1 mb-4">
           {(["login", "register"] as Mode[]).map((m) => (
             <button
               key={m}
@@ -168,7 +241,8 @@ export default function Login() {
           <Button
             onClick={handleSubmit}
             disabled={loading}
-            className="w-full h-13 text-base font-bold rounded-2xl gradient-green text-white shadow-lg shadow-primary/30 mt-2"
+            variant="outline"
+            className="w-full h-13 text-base font-bold rounded-2xl border-primary text-primary hover:bg-primary/5 mt-2"
           >
             {loading ? "处理中..." : (
               <span className="flex items-center gap-2">
@@ -181,7 +255,7 @@ export default function Login() {
 
         {/* 协议说明 */}
         <p className="text-center text-xs text-muted-foreground mt-6 leading-relaxed">
-          登录/注册即表示同意
+          登录即表示同意
           <span className="text-primary font-semibold"> 用户协议 </span>
           和
           <span className="text-primary font-semibold"> 隐私政策</span>
